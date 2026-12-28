@@ -1,10 +1,10 @@
-name: Build Artiva Explorer Native v3
+name: Build Artiva Explorer Kotlin v1
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'ArtivaExplorerNative-v3.zip'
+      - 'ArtivaExplorerDevShell.zip'
       - '.github/workflows/build.yml'
 
 jobs:
@@ -16,10 +16,9 @@ jobs:
 
       - name: Extract zip to temp build folder
         run: |
-          mkdir -p "${{ runner.temp }}/artiva_native_build"
-          unzip -q ArtivaExplorerNative-v3.zip -d "${{ runner.temp }}/artiva_native_build"
-          ls -la "${{ runner.temp }}/artiva_native_build"
-          ls -la "${{ runner.temp }}/artiva_native_build/ArtivaExplorerNative-v3"
+          mkdir -p "${{ runner.temp }}/artiva_kotlin_build"
+          unzip -q ArtivaExplorerDevShell.zip -d "${{ runner.temp }}/artiva_kotlin_build"
+          ls -la "${{ runner.temp }}/artiva_kotlin_build"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
@@ -27,15 +26,15 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Set up Gradle 8.9
+      - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.7'
 
       - name: Build APK
         run: |
-          cd "${{ runner.temp }}/artiva_native_build/ArtivaExplorerNative-v3"
-          gradle :app:assembleRelease --stacktrace
+          cd "${{ runner.temp }}/artiva_kotlin_build"
+          gradle :app:assembleDebug --stacktrace
           echo "APK files found:"
           find "$PWD/app/build/outputs" -type f -name "*.apk" -print || true
           APK="$(find "$PWD/app/build/outputs/apk" -type f -name "*.apk" 2>/dev/null | head -n 1 || true)"
@@ -44,12 +43,12 @@ jobs:
             find "$PWD/app/build" -maxdepth 6 -type f -print || true
             exit 1
           fi
-          cp "$APK" "$GITHUB_WORKSPACE/ArtivaExplorerNative-v3.apk"
-          ls -lh "$GITHUB_WORKSPACE/ArtivaExplorerNative-v3.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/ArtivaExplorerKotlin-v1.apk"
+          ls -lh "$GITHUB_WORKSPACE/ArtivaExplorerKotlin-v1.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ArtivaExplorerNative-v3-apk
-          path: ArtivaExplorerNative-v3.apk
+          name: ArtivaExplorerKotlin-v1-apk
+          path: ArtivaExplorerKotlin-v1.apk
           if-no-files-found: error
