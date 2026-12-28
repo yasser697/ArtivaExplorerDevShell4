@@ -36,10 +36,20 @@ jobs:
         run: |
           cd "${{ runner.temp }}/artiva_native_build/ArtivaExplorerNative-v3"
           gradle :app:assembleRelease --stacktrace
+          echo "APK files found:"
+          find "$PWD/app/build/outputs" -type f -name "*.apk" -print || true
+          APK="$(find "$PWD/app/build/outputs/apk" -type f -name "*.apk" 2>/dev/null | head -n 1 || true)"
+          if [ -z "$APK" ]; then
+            echo "ERROR: Gradle finished but no APK exists under app/build/outputs/apk"
+            find "$PWD/app/build" -maxdepth 6 -type f -print || true
+            exit 1
+          fi
+          cp "$APK" "$GITHUB_WORKSPACE/ArtivaExplorerNative-v3.apk"
+          ls -lh "$GITHUB_WORKSPACE/ArtivaExplorerNative-v3.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ArtivaExplorerNative-v3-apk
-          path: ${{ runner.temp }}[STRIPPED 75 bytes]*.apk
+          path: ArtivaExplorerNative-v3.apk
           if-no-files-found: error
