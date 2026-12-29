@@ -25,13 +25,33 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Unzip project
+        shell: bash
+        run: |
+          test -f ArtivaExplorerDevShell4.zip
+          rm -rf _artiva_project
+          mkdir -p _artiva_project
+          unzip -q ArtivaExplorerDevShell4.zip -d _artiva_project
+      - name: Locate Gradle project
+        id: project
+        shell: bash
+        run: |
+          project_file=$(find _artiva_project -maxdepth 3 -name settings.gradle -print | head -n 1)
+          if [ -z "$project_file" ]; then
+            echo "settings.gradle not found inside ArtivaExplorerDevShell4.zip"
+            find _artiva_project -maxdepth 3 -type f | head -n 100
+            exit 1
+          fi
+          project_dir=$(dirname "$project_file")
+          echo "dir=$project_dir" >> "$GITHUB_OUTPUT"
+          echo "Gradle project: $project_dir"
       - name: Record Paparazzi screenshots
-        run: gradle recordPaparazziDebug --stacktrace
+        run: gradle -p "${{ steps.project.outputs.dir }}" recordPaparazziDebug --stacktrace
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ArtivaExplorer-screenshots
-          path: app/src/test/snapshots/**/*.png
+          path: ${{ steps.project.outputs.dir }}/app/src/test/snapshots/**/*.png
           if-no-files-found: ignore
   build:
     if: github.event_name == 'workflow_dispatch' && inputs.task == 'build'
@@ -45,10 +65,30 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Unzip project
+        shell: bash
+        run: |
+          test -f ArtivaExplorerDevShell4.zip
+          rm -rf _artiva_project
+          mkdir -p _artiva_project
+          unzip -q ArtivaExplorerDevShell4.zip -d _artiva_project
+      - name: Locate Gradle project
+        id: project
+        shell: bash
+        run: |
+          project_file=$(find _artiva_project -maxdepth 3 -name settings.gradle -print | head -n 1)
+          if [ -z "$project_file" ]; then
+            echo "settings.gradle not found inside ArtivaExplorerDevShell4.zip"
+            find _artiva_project -maxdepth 3 -type f | head -n 100
+            exit 1
+          fi
+          project_dir=$(dirname "$project_file")
+          echo "dir=$project_dir" >> "$GITHUB_OUTPUT"
+          echo "Gradle project: $project_dir"
       - name: Build APK
-        run: gradle assembleRelease --stacktrace
+        run: gradle -p "${{ steps.project.outputs.dir }}" assembleRelease --stacktrace
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk ArtivaExplorer-v1.apk
+        run: cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/release/app-release.apk" ArtivaExplorer-v1.apk
       - uses: actions/upload-artifact@v4
         with:
           name: ArtivaExplorer-v1
