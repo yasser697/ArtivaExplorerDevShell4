@@ -1,54 +1,55 @@
 name: Build Artiva Explorer Kotlin v1
-
 on:
-  workflow_dispatch:
   push:
-    paths:
-      - 'ArtivaExplorerDevShell.zip'
-      - '.github/workflows/build.yml'
-
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'screenshots للقطات، أو build لبناء APK بعد اعتماد الصور'
+        required: true
+        default: screenshots
+        type: choice
+        options:
+          - screenshots
+          - build
 jobs:
-  build:
+  screenshots:
+    if: github.event_name == 'push' || inputs.task == 'screenshots'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Extract zip to temp build folder
-        run: |
-          mkdir -p "${{ runner.temp }}/artiva_kotlin_build"
-          unzip -q ArtivaExplorerDevShell.zip -d "${{ runner.temp }}/artiva_kotlin_build"
-          ls -la "${{ runner.temp }}/artiva_kotlin_build"
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
+          distribution: temurin
           java-version: '17'
-          distribution: 'temurin'
-
-      - name: Set up Gradle 8.7
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
-
+          gradle-version: '8.9'
+      - name: Record Paparazzi screenshots
+        run: gradle recordPaparazziDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ArtivaExplorer-screenshots
+          path: app/src/test/snapshots/**/*.png
+          if-no-files-found: ignore
+  build:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'build'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
       - name: Build APK
-        run: |
-          cd "${{ runner.temp }}/artiva_kotlin_build"
-          gradle :app:assembleDebug --stacktrace
-          echo "APK files found:"
-          find "$PWD/app/build/outputs" -type f -name "*.apk" -print || true
-          APK="$(find "$PWD/app/build/outputs/apk" -type f -name "*.apk" 2>/dev/null | head -n 1 || true)"
-          if [ -z "$APK" ]; then
-            echo "ERROR: Gradle finished but no APK exists under app/build/outputs/apk"
-            find "$PWD/app/build" -maxdepth 6 -type f -print || true
-            exit 1
-          fi
-          cp "$APK" "$GITHUB_WORKSPACE/ArtivaExplorerKotlin-v1.apk"
-          ls -lh "$GITHUB_WORKSPACE/ArtivaExplorerKotlin-v1.apk"
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        run: gradle assembleRelease --stacktrace
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk ArtivaExplorer-v1.apk
+      - uses: actions/upload-artifact@v4
         with:
-          name: ArtivaExplorerKotlin-v1-apk
-          path: ArtivaExplorerKotlin-v1.apk
-          if-no-files-found: error
+          name: ArtivaExplorer-v1
+          path: ArtivaExplorer-v1.apk
