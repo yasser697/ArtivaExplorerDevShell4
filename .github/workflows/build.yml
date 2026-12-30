@@ -1,60 +1,12 @@
-name: Build Artiva Explorer Kotlin v1
+name: Build Artiva Explorer Kotlin
 on:
   push:
     branches: [ main ]
+    paths:
+      - 'ArtivaExplorerDevShell4.zip'
   workflow_dispatch:
-    inputs:
-      task:
-        description: 'screenshots للقطات، أو build لبناء APK بعد اعتماد الصور'
-        required: true
-        default: screenshots
-        type: choice
-        options:
-          - screenshots
-          - build
 jobs:
-  screenshots:
-    if: github.event_name == 'push' || inputs.task == 'screenshots'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - name: Unzip project
-        shell: bash
-        run: |
-          test -f ArtivaExplorerDevShell4.zip
-          rm -rf _artiva_project
-          mkdir -p _artiva_project
-          unzip -q ArtivaExplorerDevShell4.zip -d _artiva_project
-      - name: Locate Gradle project
-        id: project
-        shell: bash
-        run: |
-          project_file=$(find _artiva_project -maxdepth 3 -name settings.gradle -print | head -n 1)
-          if [ -z "$project_file" ]; then
-            echo "settings.gradle not found inside ArtivaExplorerDevShell4.zip"
-            find _artiva_project -maxdepth 3 -type f | head -n 100
-            exit 1
-          fi
-          project_dir=$(dirname "$project_file")
-          echo "dir=$project_dir" >> "$GITHUB_OUTPUT"
-          echo "Gradle project: $project_dir"
-      - name: Record Paparazzi screenshots
-        run: gradle -p "${{ steps.project.outputs.dir }}" recordPaparazziDebug --stacktrace
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ArtivaExplorer-screenshots
-          path: ${{ steps.project.outputs.dir }}/app/src/test/snapshots/**/*.png
-          if-no-files-found: ignore
   build:
-    if: github.event_name == 'workflow_dispatch' && inputs.task == 'build'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -85,11 +37,25 @@ jobs:
           project_dir=$(dirname "$project_file")
           echo "dir=$project_dir" >> "$GITHUB_OUTPUT"
           echo "Gradle project: $project_dir"
+      - name: Verify source integrity
+        shell: bash
+        run: |
+          main=$(find _artiva_project -name MainActivity.kt -print | head -n 1)
+          echo "MainActivity: $main"
+          if grep -nE '&gt;|&lt;|›|＞|‹|＜' "$main"; then
+            echo "علامات الزاوية مشوهة في النسخة المرفوعة. ارفع المضغوط كما هو بدون فك ولا إعادة ضغط."
+            exit 1
+          fi
+          if ! grep -qP 'Set<String\x3e' "$main"; then
+            echo "علامة إغلاق النوع غير سليمة في MainActivity.kt"
+            exit 1
+          fi
+          echo "Source integrity OK"
       - name: Build APK
         run: gradle -p "${{ steps.project.outputs.dir }}" assembleRelease --stacktrace
       - name: Rename APK
-        run: cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/release/app-release.apk" ArtivaExplorer-v1.apk
+        run: cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/release/app-release.apk" ArtivaExplorer.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ArtivaExplorer-v1
-          path: ArtivaExplorer-v1.apk
+          name: ArtivaExplorer
+          path: ArtivaExplorer.apk
