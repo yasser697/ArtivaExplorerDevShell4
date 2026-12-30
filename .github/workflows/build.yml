@@ -1,9 +1,9 @@
-name: Build Artiva Explorer Kotlin v3
+name: Build Artiva Explorer Kotlin v15
 on:
   push:
     branches: [ main ]
     paths:
-      - 'ArtivaExplorerDevShell4.zip'
+      - 'ArtivaExplorerDevShell4v15.zip'
   workflow_dispatch:
 jobs:
   build:
@@ -20,17 +20,17 @@ jobs:
       - name: Unzip project
         shell: bash
         run: |
-          test -f ArtivaExplorerDevShell4.zip
+          test -f ArtivaExplorerDevShell4v15.zip
           rm -rf _artiva_project
           mkdir -p _artiva_project
-          unzip -q ArtivaExplorerDevShell4.zip -d _artiva_project
+          unzip -q ArtivaExplorerDevShell4v15.zip -d _artiva_project
       - name: Locate Gradle project
         id: project
         shell: bash
         run: |
           project_file=$(find _artiva_project -maxdepth 3 -name settings.gradle -print | head -n 1)
           if [ -z "$project_file" ]; then
-            echo "settings.gradle not found inside ArtivaExplorerDevShell4.zip"
+            echo "settings.gradle not found inside ArtivaExplorerDevShell4v15.zip"
             find _artiva_project -maxdepth 3 -type f | head -n 100
             exit 1
           fi
@@ -54,8 +54,8 @@ jobs:
       - name: Build APK
         run: gradle -p "${{ steps.project.outputs.dir }}" assembleRelease --stacktrace
       - name: Rename APK
-        run: cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/release/app-release.apk" ArtivaExplorer-v3.apk
+        run: cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/release/app-release.apk" ArtivaExplorer-v15.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ArtivaExplorer-v3
-          path: ArtivaExplorer-v3.apk
+          name: ArtivaExplorer-v15
+          path: ArtivaExplorer-v15.apk
